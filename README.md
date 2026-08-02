@@ -67,10 +67,37 @@ panel admin).
 | `npm run build` | Build produksi |
 | `npm run typecheck` | Cek TypeScript tanpa emit |
 | `npm run lint` | ESLint |
-| `npm run db:push` | Sinkronkan schema ke database |
+| `npm run test` | Menjalankan test (Vitest) |
+| `npm run db:push` | Sinkronkan schema ke database langsung (dev lokal) |
+| `npm run db:generate` | Buat file migrasi SQL dari perubahan `db/schema.ts` |
+| `npm run db:migrate` | Jalankan migrasi yang belum diterapkan (staging/produksi) |
 | `npm run db:seed` | Isi ulang data contoh (menghapus data lama) |
 | `npm run db:studio` | Buka Drizzle Studio |
 | `npm run assets` | Regenerasi SVG placeholder di `public/` |
+
+### Migrasi skema
+
+Ada dua jalur, pilih sesuai konteks:
+
+- **`db:push`** — langsung menyamakan skema database dengan `db/schema.ts`
+  tanpa riwayat. Cepat, cocok untuk iterasi di database dev lokal (seperti
+  langkah 3 di atas).
+- **`db:generate` + `db:migrate`** — bikin file SQL bernomor urut di
+  `./drizzle` yang bisa direview, di-commit, dan dijalankan berurutan.
+  Pakai jalur ini untuk staging/produksi atau database bersama, supaya ada
+  jejak & bisa di-rollback secara manual.
+
+Setelah mengubah `db/schema.ts`:
+
+```bash
+npm run db:generate -- --name deskripsi_singkat
+npm run db:migrate            # terapkan ke database yang dituju .env
+```
+
+Jangan jalankan `db:migrate` ke database yang tabelnya sudah dibuat lewat
+`db:push` sebelumnya — migrasi awal (`0000_initial_schema.sql`) berisi
+`CREATE TABLE` dan akan gagal karena tabelnya sudah ada. Migrasi hanya
+untuk database yang riwayatnya memang dikelola lewat jalur ini sejak awal.
 
 ## Stripe (langganan Pro)
 
