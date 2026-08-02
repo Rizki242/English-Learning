@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HEART_REGEN_HOURS } from "@/constants";
 import { useHeartsModal } from "@/store/use-hearts-modal";
 
 export const HeartsModal = () => {
@@ -34,7 +35,9 @@ export const HeartsModal = () => {
             Nyawamu habis!
           </DialogTitle>
           <DialogDescription className="text-center text-base">
-            Berlangganan Pro untuk nyawa tak terbatas, atau tukar poinmu di toko.
+            Nyawa pulih otomatis {HEART_REGEN_HOURS} jam sekali. Atau,
+            berlangganan Pro untuk nyawa tak terbatas, atau tukar poinmu di
+            toko sekarang.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="mb-4">

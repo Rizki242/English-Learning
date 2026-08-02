@@ -2,6 +2,9 @@ import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { cache } from "react";
 
+import { regenerateHearts } from "@/lib/hearts";
+import { currentWeeklyPoints } from "@/lib/quests-progress";
+
 import db from "./drizzle";
 import {
   challengeProgress,
@@ -15,17 +18,59 @@ import {
 /** Berapa lama langganan masih dianggap aktif setelah tanggal berakhir. */
 const DAY_IN_MS = 86_400_000;
 
+type UserProgressRow = typeof userProgress.$inferSelect;
+
+/**
+ * Nyawa yang beregenerasi otomatis dan XP mingguan yang direset tiap Senin
+ * dihitung malas (lazy) di sini, bukan lewat cron job. Kalau nilainya
+ * berubah, langsung ditulis ke DB supaya bacaan berikutnya tidak perlu
+ * menghitung ulang dari awal.
+ */
+const syncUserProgress = async <T extends UserProgressRow>(data: T): Promise<T> => {
+  const now = new Date();
+
+  const heartsResult = regenerateHearts(
+    { hearts: data.hearts, heartsLostAt: data.heartsLostAt },
+    now
+  );
+  const weeklyResult = currentWeeklyPoints(
+    { weeklyPoints: data.weeklyPoints, weeklyPointsResetAt: data.weeklyPointsResetAt },
+    now
+  );
+
+  if (!heartsResult.changed && !weeklyResult.changed) return data;
+
+  const patch = {
+    ...(heartsResult.changed && {
+      hearts: heartsResult.hearts,
+      heartsLostAt: heartsResult.heartsLostAt,
+    }),
+    ...(weeklyResult.changed && {
+      weeklyPoints: weeklyResult.weeklyPoints,
+      weeklyPointsResetAt: weeklyResult.weeklyPointsResetAt,
+    }),
+  };
+
+  await db.update(userProgress).set(patch).where(eq(userProgress.userId, data.userId));
+
+  return { ...data, ...patch };
+};
+
 export const getUserProgress = cache(async () => {
   const { userId } = await auth();
 
   if (!userId) return null;
 
-  return db.query.userProgress.findFirst({
+  const data = await db.query.userProgress.findFirst({
     where: eq(userProgress.userId, userId),
     with: {
       activeCourse: true,
     },
   });
+
+  if (!data) return null;
+
+  return syncUserProgress(data);
 });
 
 export const getCourses = cache(async () => {
@@ -164,7 +209,12 @@ export const getLesson = cache(async (id?: number) => {
       challenges: {
         orderBy: (challenges, { asc }) => [asc(challenges.order)],
         with: {
-          challengeOptions: true,
+          // `correct` sengaja tidak diambil di sini — kunci jawaban tidak
+          // boleh sampai ke browser. Server memverifikasi lewat
+          // checkChallengeAnswer, bukan client.
+          challengeOptions: {
+            columns: { correct: false },
+          },
           challengeProgress: {
             where: eq(challengeProgress.userId, userId),
           },

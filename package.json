@@ -8,6 +8,7 @@
     "start": "NODE_OPTIONS=--no-network-family-autoselection next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "db:push": "NODE_OPTIONS=--no-network-family-autoselection drizzle-kit push",
     "db:studio": "NODE_OPTIONS=--no-network-family-autoselection drizzle-kit studio",
     "db:seed": "NODE_OPTIONS=--no-network-family-autoselection tsx scripts/seed.ts",
@@ -47,6 +48,7 @@
     "eslint-config-next": "16.2.11",
     "tailwindcss": "^4",
     "tsx": "^4.23.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.10"
   }
 }

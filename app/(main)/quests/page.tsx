@@ -26,6 +26,7 @@ const QuestsPage = async () => {
           activeCourse={userProgress.activeCourse}
           hearts={userProgress.hearts}
           points={userProgress.points}
+          streak={userProgress.streak}
           hasActiveSubscription={isPro}
         />
         {!isPro && <Promo />}
@@ -37,12 +38,13 @@ const QuestsPage = async () => {
             Misi
           </h1>
           <p className="mb-6 text-center text-lg text-muted-foreground">
-            Selesaikan lesson untuk mengumpulkan XP dan menuntaskan misi.
+            Kumpulkan XP minggu ini untuk menuntaskan misi. Progres direset
+            tiap hari Senin.
           </p>
           <ul className="w-full">
             {quests.map((quest) => {
               const progress = Math.min(
-                (userProgress.points / quest.value) * 100,
+                (userProgress.weeklyPoints / quest.value) * 100,
                 100
               );
               const isCompleted = progress === 100;

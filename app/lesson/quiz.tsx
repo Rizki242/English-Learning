@@ -7,9 +7,7 @@ import Confetti from "react-confetti";
 import { useMount, useWindowSize } from "react-use";
 import { toast } from "sonner";
 
-import { upsertChallengeProgress } from "@/actions/challenge-progress";
-import { reduceHearts } from "@/actions/user-progress";
-import { MAX_HEARTS } from "@/constants";
+import { checkChallengeAnswer } from "@/actions/challenge-progress";
 import { challengeOptions, challenges, userSubscription } from "@/db/schema";
 import { useAudio } from "@/hooks/use-audio";
 import { useHeartsModal } from "@/store/use-hearts-modal";
@@ -25,7 +23,7 @@ type Props = {
   initialLessonId: number;
   initialLessonChallenges: (typeof challenges.$inferSelect & {
     completed: boolean;
-    challengeOptions: (typeof challengeOptions.$inferSelect)[];
+    challengeOptions: Omit<typeof challengeOptions.$inferSelect, "correct">[];
   })[];
   initialHearts: number;
   initialPercentage: number;
@@ -105,47 +103,27 @@ export const Quiz = ({
       return;
     }
 
-    const correctOption = options.find((option) => option.correct);
+    startTransition(() => {
+      checkChallengeAnswer(challenge.id, selectedOption)
+        .then((response) => {
+          if ("error" in response) {
+            openHeartsModal();
+            return;
+          }
 
-    if (!correctOption) return;
+          setHearts(response.hearts);
 
-    if (correctOption.id === selectedOption) {
-      startTransition(() => {
-        upsertChallengeProgress(challenge.id)
-          .then((response) => {
-            if (response?.error === "hearts") {
-              openHeartsModal();
-              return;
-            }
-
+          if (response.status === "correct") {
             playCorrect();
             setStatus("correct");
             setPercentage((prev) => prev + 100 / challenges.length);
-
-            // Saat mengulang lesson, jawaban benar memulihkan satu nyawa.
-            if (initialPercentage === 100) {
-              setHearts((prev) => Math.min(prev + 1, MAX_HEARTS));
-            }
-          })
-          .catch(() => toast.error("Terjadi kesalahan. Coba lagi."));
-      });
-    } else {
-      startTransition(() => {
-        reduceHearts(challenge.id)
-          .then((response) => {
-            if (response?.error === "hearts") {
-              openHeartsModal();
-              return;
-            }
-
+          } else {
             playIncorrect();
             setStatus("wrong");
-
-            if (!response?.error) setHearts((prev) => Math.max(prev - 1, 0));
-          })
-          .catch(() => toast.error("Terjadi kesalahan. Coba lagi."));
-      });
-    }
+          }
+        })
+        .catch(() => toast.error("Terjadi kesalahan. Coba lagi."));
+    });
   };
 
   // Semua challenge terjawab -> layar selesai.

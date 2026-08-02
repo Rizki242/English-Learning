@@ -1,21 +1,24 @@
 import Image from "next/image";
 import Link from "next/link";
-import { InfinityIcon } from "lucide-react";
+import { Flame, InfinityIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Props = {
   activeCourse: { title: string; imageSrc: string };
   hearts: number;
   points: number;
+  streak: number;
   hasActiveSubscription: boolean;
 };
 
-/** Baris ringkasan di kanan atas: kursus aktif, XP, dan sisa nyawa. */
+/** Baris ringkasan di kanan atas: kursus aktif, streak, XP, dan sisa nyawa. */
 export const UserProgress = ({
   activeCourse,
   hearts,
   points,
+  streak,
   hasActiveSubscription,
 }: Props) => {
   return (
@@ -31,6 +34,20 @@ export const UserProgress = ({
           />
         </Button>
       </Link>
+      <div
+        className={cn(
+          "flex items-center text-orange-500",
+          streak === 0 && "text-muted-foreground"
+        )}
+        title={
+          streak > 0
+            ? `${streak} hari beruntun`
+            : "Jawab satu challenge hari ini untuk mulai streak"
+        }
+      >
+        <Flame className="mr-1 size-6 fill-current stroke-current" />
+        <span className="text-base font-bold">{streak}</span>
+      </div>
       <Link href="/shop">
         <Button variant="ghost" className="text-lingo-orange">
           <Image

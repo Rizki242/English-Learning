@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "./card";
 
 type Props = {
-  options: (typeof challengeOptions.$inferSelect)[];
+  options: Omit<typeof challengeOptions.$inferSelect, "correct">[];
   onSelect: (id: number) => void;
   status: "correct" | "wrong" | "none";
   selectedOption?: number;
