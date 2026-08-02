@@ -1,13 +1,18 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Flame, InfinityIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useHeartsCountdown } from "@/hooks/use-hearts-countdown";
+import { formatDuration } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
 type Props = {
   activeCourse: { title: string; imageSrc: string };
   hearts: number;
+  heartsLostAt: Date | null;
   points: number;
   streak: number;
   hasActiveSubscription: boolean;
@@ -17,10 +22,13 @@ type Props = {
 export const UserProgress = ({
   activeCourse,
   hearts,
+  heartsLostAt,
   points,
   streak,
   hasActiveSubscription,
 }: Props) => {
+  const remainingMs = useHeartsCountdown(heartsLostAt, hearts);
+
   return (
     <div className="flex w-full items-center justify-between gap-x-2">
       <Link href="/courses">
@@ -61,7 +69,15 @@ export const UserProgress = ({
         </Button>
       </Link>
       <Link href="/shop">
-        <Button variant="ghost" className="text-lingo-red">
+        <Button
+          variant="ghost"
+          className="text-lingo-red"
+          title={
+            remainingMs !== null
+              ? `Nyawa berikutnya pulih dalam ${formatDuration(remainingMs)}`
+              : undefined
+          }
+        >
           <Image
             src="/heart.svg"
             height={22}

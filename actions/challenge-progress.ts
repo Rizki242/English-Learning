@@ -8,11 +8,11 @@ import db from "@/db/drizzle";
 import { getUserProgress, getUserSubscription } from "@/db/queries";
 import { challengeProgress, challenges, userProgress } from "@/db/schema";
 import { MAX_HEARTS, POINTS_PER_CHALLENGE } from "@/constants";
-import { nextStreak } from "@/lib/streak";
+import { resolveAnswerOutcome } from "@/lib/answer-outcome";
 
 type CheckAnswerResult =
-  | { status: "correct"; hearts: number; streak: number }
-  | { status: "wrong"; hearts: number; streak: number }
+  | { status: "correct"; hearts: number; streak: number; heartsLostAt: Date | null }
+  | { status: "wrong"; hearts: number; streak: number; heartsLostAt: Date | null }
   | { error: "hearts" };
 
 /**
@@ -61,80 +61,71 @@ export const checkChallengeAnswer = async (
   const isPractice = !!existingChallengeProgress;
   const isPro = !!userSubscription?.isActive;
 
-  // Tanpa nyawa, jawaban (benar maupun salah) tidak boleh dicatat — kecuali
-  // sedang mengulang lesson yang sudah selesai atau berlangganan Pro.
-  if (currentUserProgress.hearts === 0 && !isPractice && !isPro) {
+  const outcome = resolveAnswerOutcome(
+    {
+      hearts: currentUserProgress.hearts,
+      heartsLostAt: currentUserProgress.heartsLostAt,
+      streak: currentUserProgress.streak,
+      lastActiveAt: currentUserProgress.lastActiveAt,
+    },
+    { isCorrect, isPractice, isPro, now: new Date() }
+  );
+
+  if (outcome.action === "blocked") {
     return { error: "hearts" };
   }
 
   let hearts = currentUserProgress.hearts;
-  let streak = currentUserProgress.streak;
+  let heartsLostAt = currentUserProgress.heartsLostAt;
+  const streak = outcome.streak;
 
-  if (isCorrect) {
-    const now = new Date();
-    const streakResult = nextStreak(
-      { streak: currentUserProgress.streak, lastActiveAt: currentUserProgress.lastActiveAt },
-      now
-    );
-    streak = streakResult.streak;
-    const streakPatch = streakResult.changed
-      ? { streak: streakResult.streak, lastActiveAt: streakResult.lastActiveAt }
-      : {};
-
-    if (isPractice) {
-      await db
-        .update(challengeProgress)
-        .set({ completed: true })
-        .where(eq(challengeProgress.id, existingChallengeProgress.id));
-
-      // Nyawa yang pulih lewat praktik ikut membersihkan penanda regenerasi
-      // otomatis kalau hasilnya sudah penuh lagi.
-      const willBeFull = currentUserProgress.hearts + 1 >= MAX_HEARTS;
-
-      const [updated] = await db
-        .update(userProgress)
-        .set({
-          hearts: sql`LEAST(${userProgress.hearts} + 1, ${MAX_HEARTS})`,
-          heartsLostAt: willBeFull ? null : currentUserProgress.heartsLostAt,
-          points: sql`${userProgress.points} + ${POINTS_PER_CHALLENGE}`,
-          weeklyPoints: sql`${userProgress.weeklyPoints} + ${POINTS_PER_CHALLENGE}`,
-          ...streakPatch,
-        })
-        .where(eq(userProgress.userId, userId))
-        .returning({ hearts: userProgress.hearts });
-
-      hearts = updated.hearts;
-    } else {
-      await db.insert(challengeProgress).values({
-        challengeId,
-        userId,
-        completed: true,
-      });
-
-      await db
-        .update(userProgress)
-        .set({
-          points: sql`${userProgress.points} + ${POINTS_PER_CHALLENGE}`,
-          weeklyPoints: sql`${userProgress.weeklyPoints} + ${POINTS_PER_CHALLENGE}`,
-          ...streakPatch,
-        })
-        .where(eq(userProgress.userId, userId));
-    }
-  } else if (!isPractice && !isPro) {
-    // Anchor waktu regenerasi tetap di kehilangan nyawa yang pertama, supaya
-    // waktu tunggu tidak molor tiap kali salah jawab lagi.
-    const heartsLostAt = currentUserProgress.heartsLostAt ?? new Date();
+  if (outcome.action === "correct-practice") {
+    await db
+      .update(challengeProgress)
+      .set({ completed: true })
+      .where(eq(challengeProgress.id, existingChallengeProgress!.id));
 
     const [updated] = await db
       .update(userProgress)
       .set({
-        hearts: sql`GREATEST(${userProgress.hearts} - 1, 0)`,
-        heartsLostAt,
+        hearts: sql`LEAST(${userProgress.hearts} + 1, ${MAX_HEARTS})`,
+        heartsLostAt: outcome.clearHeartsLostAt ? null : currentUserProgress.heartsLostAt,
+        points: sql`${userProgress.points} + ${POINTS_PER_CHALLENGE}`,
+        weeklyPoints: sql`${userProgress.weeklyPoints} + ${POINTS_PER_CHALLENGE}`,
+        ...(outcome.streakPatch ?? {}),
       })
       .where(eq(userProgress.userId, userId))
       .returning({ hearts: userProgress.hearts });
 
     hearts = updated.hearts;
+    heartsLostAt = outcome.clearHeartsLostAt ? null : currentUserProgress.heartsLostAt;
+  } else if (outcome.action === "correct-first") {
+    await db.insert(challengeProgress).values({
+      challengeId,
+      userId,
+      completed: true,
+    });
+
+    await db
+      .update(userProgress)
+      .set({
+        points: sql`${userProgress.points} + ${POINTS_PER_CHALLENGE}`,
+        weeklyPoints: sql`${userProgress.weeklyPoints} + ${POINTS_PER_CHALLENGE}`,
+        ...(outcome.streakPatch ?? {}),
+      })
+      .where(eq(userProgress.userId, userId));
+  } else if (outcome.action === "wrong-penalty") {
+    const [updated] = await db
+      .update(userProgress)
+      .set({
+        hearts: sql`GREATEST(${userProgress.hearts} - 1, 0)`,
+        heartsLostAt: outcome.heartsLostAt,
+      })
+      .where(eq(userProgress.userId, userId))
+      .returning({ hearts: userProgress.hearts });
+
+    hearts = updated.hearts;
+    heartsLostAt = outcome.heartsLostAt;
   }
 
   revalidatePath("/learn");
@@ -144,5 +135,5 @@ export const checkChallengeAnswer = async (
   revalidatePath("/shop");
   revalidatePath(`/lesson/${lessonId}`);
 
-  return { status: isCorrect ? "correct" : "wrong", hearts, streak };
+  return { status: isCorrect ? "correct" : "wrong", hearts, streak, heartsLostAt };
 };

@@ -26,6 +26,7 @@ const ShopPage = async () => {
         <UserProgress
           activeCourse={userProgress.activeCourse}
           hearts={userProgress.hearts}
+          heartsLostAt={userProgress.heartsLostAt}
           points={userProgress.points}
           streak={userProgress.streak}
           hasActiveSubscription={isPro}

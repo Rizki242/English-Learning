@@ -24,6 +24,7 @@ const LessonPage = async () => {
       initialLessonId={lesson.id}
       initialLessonChallenges={lesson.challenges}
       initialHearts={userProgress.hearts}
+      initialHeartsLostAt={userProgress.heartsLostAt}
       initialPercentage={initialPercentage}
       userSubscription={userSubscription}
     />

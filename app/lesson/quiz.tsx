@@ -26,6 +26,7 @@ type Props = {
     challengeOptions: Omit<typeof challengeOptions.$inferSelect, "correct">[];
   })[];
   initialHearts: number;
+  initialHeartsLostAt: Date | null;
   initialPercentage: number;
   userSubscription:
     | (typeof userSubscription.$inferSelect & { isActive: boolean })
@@ -36,6 +37,7 @@ export const Quiz = ({
   initialLessonId,
   initialLessonChallenges,
   initialHearts,
+  initialHeartsLostAt,
   initialPercentage,
   userSubscription,
 }: Props) => {
@@ -53,6 +55,7 @@ export const Quiz = ({
 
   const [lessonId] = useState(initialLessonId);
   const [hearts, setHearts] = useState(initialHearts);
+  const [heartsLostAt, setHeartsLostAt] = useState(initialHeartsLostAt);
   const [percentage, setPercentage] = useState(() => {
     // Lesson yang sudah 100% berarti sedang diulang, jadi mulai lagi dari nol.
     return initialPercentage === 100 ? 0 : initialPercentage;
@@ -107,11 +110,12 @@ export const Quiz = ({
       checkChallengeAnswer(challenge.id, selectedOption)
         .then((response) => {
           if ("error" in response) {
-            openHeartsModal();
+            openHeartsModal(heartsLostAt);
             return;
           }
 
           setHearts(response.hearts);
+          setHeartsLostAt(response.heartsLostAt);
 
           if (response.status === "correct") {
             playCorrect();

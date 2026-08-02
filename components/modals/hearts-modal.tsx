@@ -12,12 +12,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { HEART_REGEN_HOURS } from "@/constants";
+import { useHeartsCountdown } from "@/hooks/use-hearts-countdown";
+import { formatDuration } from "@/lib/format-duration";
 import { useHeartsModal } from "@/store/use-hearts-modal";
 
 export const HeartsModal = () => {
   const router = useRouter();
-  const { isOpen, close } = useHeartsModal();
+  const { isOpen, close, heartsLostAt } = useHeartsModal();
+  const remainingMs = useHeartsCountdown(heartsLostAt, 0);
 
   const onClick = () => {
     close();
@@ -35,9 +37,18 @@ export const HeartsModal = () => {
             Nyawamu habis!
           </DialogTitle>
           <DialogDescription className="text-center text-base">
-            Nyawa pulih otomatis {HEART_REGEN_HOURS} jam sekali. Atau,
-            berlangganan Pro untuk nyawa tak terbatas, atau tukar poinmu di
-            toko sekarang.
+            {remainingMs !== null ? (
+              <>
+                Nyawa berikutnya pulih dalam{" "}
+                <span className="font-bold text-lingo-text">
+                  {formatDuration(remainingMs)}
+                </span>
+                . Atau, berlangganan Pro untuk nyawa tak terbatas, atau tukar
+                poinmu di toko sekarang.
+              </>
+            ) : (
+              "Berlangganan Pro untuk nyawa tak terbatas, atau tukar poinmu di toko sekarang."
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="mb-4">
